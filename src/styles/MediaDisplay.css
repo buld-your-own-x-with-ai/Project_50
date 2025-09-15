@@ -1,0 +1,419 @@
+/* 媒体展示区域样式 */
+.media-display {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.media-header {
+  text-align: center;
+  padding-bottom: 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app.light .media-header {
+  border-bottom-color: rgba(0, 0, 0, 0.1);
+}
+
+.media-title {
+  font-size: 1.5rem;
+  font-weight: 300;
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+
+/* 深色主题 */
+.app.dark .media-title {
+  color: #ff6b6b;
+  text-shadow: 0 0 15px rgba(255, 107, 107, 0.3);
+}
+
+/* 浅色主题 */
+.app.light .media-title {
+  color: #e74c3c;
+  text-shadow: 0 0 15px rgba(231, 76, 60, 0.2);
+}
+
+.media-date {
+  font-size: 0.9rem;
+  opacity: 0.8;
+  color: #4ecdc4;
+}
+
+/* 图片展示区域 */
+.image-showcase {
+  flex: 1;
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  min-height: 300px;
+}
+
+.app.dark .image-showcase {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.app.light .image-showcase {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.image-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.showcase-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  transition: transform 0.5s ease;
+}
+
+.showcase-image:hover {
+  transform: scale(1.02);
+}
+
+/* 导航按钮 */
+.nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 45px;
+  height: 45px;
+  border: none;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  opacity: 1;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.image-container:hover .nav-btn {
+  opacity: 1;
+  transform: translateY(-50%) scale(1.05);
+}
+
+.prev-btn {
+  left: 15px;
+}
+
+.next-btn {
+  right: 15px;
+}
+
+.nav-btn:hover {
+  background: rgba(0, 0, 0, 0.8);
+  transform: translateY(-50%) scale(1.1);
+}
+
+/* 图片信息覆盖层 */
+.image-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+  padding: 30px 20px 20px;
+  color: white;
+  transform: translateY(100%);
+  transition: transform 0.3s ease;
+}
+
+.image-container:hover .image-overlay {
+  transform: translateY(0);
+}
+
+.image-info {
+  text-align: left;
+}
+
+.image-name {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #4ecdc4;
+}
+
+.image-description {
+  font-size: 0.9rem;
+  line-height: 1.4;
+  margin-bottom: 8px;
+  opacity: 0.9;
+}
+
+.image-date {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+/* 指示器 */
+.image-indicators {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.indicator {
+  width: 8px;
+  height: 8px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.indicator.active {
+  background: #4ecdc4;
+  transform: scale(1.2);
+}
+
+.indicator:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* 统计信息 */
+.media-stats {
+  display: flex;
+  justify-content: space-around;
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app.dark .media-stats {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.app.light .media-stats {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.stat-icon {
+  font-size: 1.2rem;
+}
+
+.stat-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #4ecdc4;
+}
+
+.stat-label {
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+/* 快捷操作 */
+.media-actions {
+  padding: 15px;
+  background: rgba(78, 205, 196, 0.1);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.action-hint {
+  font-size: 0.9rem;
+  color: #4ecdc4;
+  font-style: italic;
+}
+
+/* 用户图片管理样式 */
+.user-images-section {
+  margin: 20px 0;
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app.dark .user-images-section {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.app.light .user-images-section {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.section-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #4ecdc4;
+  margin: 0;
+}
+
+.image-count {
+  font-size: 0.8rem;
+  opacity: 0.7;
+  background: rgba(78, 205, 196, 0.2);
+  padding: 2px 8px;
+  border-radius: 10px;
+  color: #4ecdc4;
+}
+
+.add-image-area {
+  margin-bottom: 15px;
+}
+
+.hidden-input {
+  display: none;
+}
+
+.add-image-btn {
+  display: inline-block;
+  padding: 8px 16px;
+  background: rgba(78, 205, 196, 0.2);
+  color: #4ecdc4;
+  border: 1px dashed #4ecdc4;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+  text-align: center;
+  width: 100%;
+}
+
+.add-image-btn:hover {
+  background: rgba(78, 205, 196, 0.3);
+  transform: translateY(-1px);
+}
+
+.user-images-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.user-image-item {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.user-image-item:hover {
+  transform: scale(1.05);
+}
+
+.user-image-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.user-image-item .remove-image-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: rgba(255, 107, 107, 0.9);
+  color: white;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all 0.2s ease;
+}
+
+.user-image-item:hover .remove-image-btn {
+  opacity: 1;
+}
+
+.user-image-item .remove-image-btn:hover {
+  background: #ff6b6b;
+  transform: scale(1.1);
+}
+
+/* 响应式设计 */
+@media (max-width: 1200px) {
+  .user-images-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 800px) {
+  .user-images-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  /* 在移动设备上确保导航按钮始终可见且易于点击 */
+  .nav-btn {
+    opacity: 1;
+    background: rgba(0, 0, 0, 0.8);
+    width: 50px;
+    height: 50px;
+    font-size: 1.6rem;
+  }
+  
+  .prev-btn {
+    left: 10px;
+  }
+  
+  .next-btn {
+    right: 10px;
+  }
+  
+  .nav-btn:hover,
+  .nav-btn:active {
+    background: rgba(0, 0, 0, 0.9);
+    transform: translateY(-50%) scale(1.1);
+  }
+  
+  /* 改善触摸体验 */
+  .nav-btn:active {
+    transform: translateY(-50%) scale(0.95);
+  }
+}

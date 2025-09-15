@@ -1,0 +1,257 @@
+/* 日记历史组件样式 */
+.diary-history-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.diary-history-modal {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 16px;
+  padding: 24px;
+  width: 90%;
+  max-width: 800px;
+  height: 85vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* 深色主题 */
+.app.dark .diary-history-modal {
+  background: rgba(26, 26, 26, 0.95);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* 浅色主题 */
+.app.light .diary-history-modal {
+  background: rgba(255, 255, 255, 0.95);
+  color: #333333;
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.diary-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app.light .diary-history-header {
+  border-bottom-color: rgba(0, 0, 0, 0.1);
+}
+
+.diary-history-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.diary-controls {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.sort-select {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font-size: 0.9rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.app.dark .sort-select {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.app.light .sort-select {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.diary-history-content {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.diary-stats {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  margin-bottom: 20px;
+  padding: 15px;
+  background: rgba(78, 205, 196, 0.1);
+  border-radius: 8px;
+}
+
+.stat {
+  font-size: 0.9rem;
+  color: #4ecdc4;
+  font-weight: 500;
+}
+
+.diary-timeline {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.diary-item {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.3s ease;
+}
+
+.diary-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+}
+
+.app.dark .diary-item {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.app.light .diary-item {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.diary-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.diary-date-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.diary-date {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #4ecdc4;
+}
+
+.diary-time {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.diary-content {
+  margin-bottom: 15px;
+}
+
+.diary-text {
+  font-size: 1rem;
+  line-height: 1.6;
+  margin-bottom: 15px;
+  white-space: pre-wrap;
+}
+
+.diary-image-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 15px;
+}
+
+.diary-image {
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+.diary-item-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  opacity: 0.7;
+}
+
+.app.light .diary-item-footer {
+  border-top-color: rgba(0, 0, 0, 0.1);
+}
+
+.diary-emoji {
+  font-size: 1rem;
+}
+
+.diary-meta {
+  font-size: 0.8rem;
+}
+
+.no-diaries {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 60px 20px;
+  opacity: 0.8;
+}
+
+.no-diaries-icon {
+  font-size: 4rem;
+  margin-bottom: 20px;
+  opacity: 0.6;
+}
+
+.no-diaries h4 {
+  font-size: 1.3rem;
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+
+.no-diaries p {
+  font-size: 1rem;
+  opacity: 0.8;
+}
+
+.diary-history-footer {
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: center;
+}
+
+.app.light .diary-history-footer {
+  border-top-color: rgba(0, 0, 0, 0.1);
+}
+
+.footer-text {
+  font-size: 0.9rem;
+  opacity: 0.8;
+  font-style: italic;
+  margin: 0;
+}
