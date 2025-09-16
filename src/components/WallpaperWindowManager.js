@@ -77,10 +77,11 @@ class WallpaperWindowManager {
         focusable: false,
         show: false,
         webPreferences: {
-          nodeIntegration: true,
-          contextIsolation: false,
-          enableRemoteModule: true,
-          webSecurity: false
+          nodeIntegration: false,
+          contextIsolation: true,
+          enableRemoteModule: false,
+          webSecurity: true,
+          preload: path.join(__dirname, '../../public/preload.js')
         }
       });
 

@@ -10,5 +10,14 @@ module.exports = {
     '!src/main.js',
     '!src/index.js'
   ],
-  setupFilesAfterEnv: ['<rootDir>/tests/setup.js']
+  setupFilesAfterEnv: ['<rootDir>/tests/setup.js'],
+  transform: {
+    '^.+\\.(js|jsx)$': ['babel-jest', { presets: ['react-app'] }]
+  },
+  moduleNameMapper: {
+    '\\.(css|less|scss|sass)$': 'identity-obj-proxy'
+  },
+  testEnvironmentOptions: {
+    url: 'http://localhost'
+  }
 };

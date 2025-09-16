@@ -72,10 +72,11 @@ async function createFallbackWindow() {
     focusable: false,
     show: false,
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false,
-      enableRemoteModule: true,
-      webSecurity: false
+      nodeIntegration: false,
+      contextIsolation: true,
+      enableRemoteModule: false,
+      webSecurity: true,
+      preload: path.join(__dirname, '../public/preload.js')
     }
   });
 
@@ -224,6 +225,64 @@ ipcMain.handle('report-renderer-error', async (event, errorData) => {
   } catch (error) {
     console.error('Failed to handle renderer error:', error);
     logError('IPC error handler failed', error);
+    return { success: false, error: error.message };
+  }
+});
+
+// IPC handlers for wallpaper settings management
+ipcMain.handle('get-wallpaper-settings', async () => {
+  try {
+    if (!configManager) {
+      throw new Error('Configuration manager not initialized');
+    }
+    
+    const config = configManager.getConfig();
+    return {
+      enabled: config.enabled || false,
+      clickThrough: config.clickThrough || false,
+      showInTaskbar: config.showInTaskbar || false,
+      autoStart: config.autoStart || false
+    };
+  } catch (error) {
+    console.error('Failed to get wallpaper settings:', error);
+    logError('Get wallpaper settings failed', error);
+    throw error;
+  }
+});
+
+ipcMain.handle('update-wallpaper-settings', async (event, newSettings) => {
+  try {
+    if (!configManager || !wallpaperWindowManager) {
+      throw new Error('Managers not initialized');
+    }
+    
+    // Validate settings
+    const validatedSettings = {
+      enabled: Boolean(newSettings.enabled),
+      clickThrough: Boolean(newSettings.clickThrough),
+      showInTaskbar: Boolean(newSettings.showInTaskbar),
+      autoStart: Boolean(newSettings.autoStart)
+    };
+    
+    // Update configuration
+    await configManager.updateConfig(validatedSettings);
+    
+    // Apply wallpaper mode changes immediately
+    if (validatedSettings.enabled) {
+      await wallpaperWindowManager.enableWallpaperMode();
+    } else {
+      await wallpaperWindowManager.disableWallpaperMode();
+    }
+    
+    // Update taskbar visibility
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setSkipTaskbar(!validatedSettings.showInTaskbar);
+    }
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Failed to update wallpaper settings:', error);
+    logError('Update wallpaper settings failed', error);
     return { success: false, error: error.message };
   }
 });

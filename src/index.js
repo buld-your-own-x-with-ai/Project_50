@@ -6,6 +6,7 @@ import ThemeToggle from './components/ThemeToggle';
 import DiaryPost from './components/DiaryPost';
 import DiaryHistory from './components/DiaryHistory';
 import BackgroundSettings from './components/BackgroundSettings';
+import WallpaperSettings from './components/WallpaperSettings';
 import MediaDisplay from './components/MediaDisplay';
 import './styles/App.css';
 
@@ -86,6 +87,7 @@ function App() {
   const [showDiaryPost, setShowDiaryPost] = useState(false);
   const [showDiaryHistory, setShowDiaryHistory] = useState(false);
   const [showBackgroundSettings, setShowBackgroundSettings] = useState(false);
+  const [showWallpaperSettings, setShowWallpaperSettings] = useState(false);
 
   // 从localStorage加载数据
   useEffect(() => {
@@ -249,6 +251,13 @@ function App() {
         >
           🖼️
         </button>
+        <button
+          className="function-btn wallpaper-btn"
+          onClick={() => setShowWallpaperSettings(true)}
+          title="壁纸模式设置"
+        >
+          ⚙️
+        </button>
       </div>
 
       <div className="app-content">
@@ -305,6 +314,12 @@ function App() {
           currentBackground={backgroundImage}
           onSetBackground={setBackgroundImage}
           onClose={() => setShowBackgroundSettings(false)}
+        />
+      )}
+
+      {showWallpaperSettings && (
+        <WallpaperSettings
+          onClose={() => setShowWallpaperSettings(false)}
         />
       )}
     </div>

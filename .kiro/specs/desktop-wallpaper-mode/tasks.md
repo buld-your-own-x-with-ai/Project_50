@@ -121,17 +121,23 @@
   - Write tests for error scenarios and recovery mechanisms
   - _Requirements: 1.1, 3.1, 3.2_
 
-- [-] 6. Add configuration UI and settings management
+- [x] 6. Add configuration UI and settings management
 
 
-- [ ] 6.1 Create settings interface in renderer process
+
+
+- [x] 6.1 Create settings interface in renderer process
+
+
   - Implement settings UI component for wallpaper mode configuration
   - Add toggle controls for wallpaper mode and related options
   - Create IPC communication between renderer and main process for settings
   - Write tests for settings UI functionality
   - _Requirements: 5.1, 5.2, 5.3_
 
-- [ ] 6.2 Implement settings persistence and validation
+- [x] 6.2 Implement settings persistence and validation
+
+
   - Add settings file I/O with proper error handling
   - Implement configuration validation and migration logic
   - Add default settings restoration functionality

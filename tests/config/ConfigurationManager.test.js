@@ -44,6 +44,7 @@ describe('ConfigurationManager', () => {
         clickThrough: false,
         showInTaskbar: false,
         autoStart: false,
+        version: '1.0.0',
         platform: {
           windows: {
             level: -1,
@@ -409,6 +410,252 @@ describe('ConfigurationManager', () => {
       const result = configManager.validateConfigFile();
       
       expect(result).toBe(false);
+    });
+  });
+
+  describe('Enhanced Configuration Management', () => {
+    describe('getConfig', () => {
+      it('should return default config when config is null', () => {
+        const config = configManager.getConfig();
+        expect(config).toEqual(configManager.getDefaultConfiguration());
+      });
+
+      it('should return copy of current config', async () => {
+        await configManager.loadConfig();
+        configManager.config.enabled = true;
+        
+        const config = configManager.getConfig();
+        expect(config.enabled).toBe(true);
+        expect(config).not.toBe(configManager.config);
+      });
+    });
+
+    describe('updateConfig', () => {
+      it('should validate and update configuration', async () => {
+        const newConfig = {
+          enabled: true,
+          clickThrough: false
+        };
+        
+        const result = await configManager.updateConfig(newConfig);
+        
+        expect(result).toBe(true);
+        expect(configManager.config.enabled).toBe(true);
+        expect(configManager.config.clickThrough).toBe(false);
+      });
+
+      it('should reject invalid configuration', async () => {
+        const invalidConfig = {
+          enabled: 'not a boolean'
+        };
+        
+        const result = await configManager.updateConfig(invalidConfig);
+        
+        expect(result).toBe(false);
+      });
+
+      it('should handle save failures', async () => {
+        mockFs.writeFileSync.mockImplementation(() => {
+          throw new Error('Save failed');
+        });
+        
+        const result = await configManager.updateConfig({ enabled: true });
+        
+        expect(result).toBe(false);
+      });
+    });
+
+    describe('validateConfiguration', () => {
+      it('should validate all boolean properties', () => {
+        const config = {
+          enabled: true,
+          clickThrough: false,
+          showInTaskbar: true,
+          autoStart: false
+        };
+        
+        const result = configManager.validateConfiguration(config);
+        
+        expect(result.isValid).toBe(true);
+        expect(result.errors).toHaveLength(0);
+        expect(result.validatedConfig).toEqual(config);
+      });
+
+      it('should reject invalid boolean properties', () => {
+        const config = {
+          enabled: 'true',
+          clickThrough: 1,
+          showInTaskbar: null,
+          autoStart: undefined
+        };
+        
+        const result = configManager.validateConfiguration(config);
+        
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain('enabled must be a boolean');
+        expect(result.errors).toContain('clickThrough must be a boolean');
+        expect(result.errors).toContain('showInTaskbar must be a boolean');
+        expect(result.errors).toContain('autoStart must be a boolean');
+      });
+
+      it('should handle partial configuration', () => {
+        const config = {
+          enabled: true
+        };
+        
+        const result = configManager.validateConfiguration(config);
+        
+        expect(result.isValid).toBe(true);
+        expect(result.validatedConfig.enabled).toBe(true);
+        expect(result.validatedConfig).not.toHaveProperty('clickThrough');
+      });
+    });
+
+    describe('migrateConfiguration', () => {
+      it('should return default config for null input', () => {
+        const result = configManager.migrateConfiguration(null);
+        expect(result).toEqual(expect.objectContaining(configManager.getDefaultConfiguration()));
+        expect(result.version).toBe('1.0.0');
+      });
+
+      it('should migrate from version 0.0.0', () => {
+        const oldConfig = {
+          wallpaperMode: true,
+          passThrough: false,
+          version: '0.0.0'
+        };
+        
+        const result = configManager.migrateConfiguration(oldConfig);
+        
+        expect(result.enabled).toBe(true);
+        expect(result.clickThrough).toBe(false);
+        expect(result.version).toBe('1.0.0');
+        expect(result).not.toHaveProperty('wallpaperMode');
+        expect(result).not.toHaveProperty('passThrough');
+      });
+
+      it('should add version to unversioned config', () => {
+        const config = {
+          enabled: true
+        };
+        
+        const result = configManager.migrateConfiguration(config);
+        
+        expect(result.version).toBe('1.0.0');
+        expect(result.enabled).toBe(true);
+      });
+    });
+
+    describe('createBackup', () => {
+      it('should create backup file', async () => {
+        await configManager.loadConfig();
+        
+        const result = await configManager.createBackup();
+        
+        expect(result).toBe(true);
+        expect(mockFs.writeFileSync).toHaveBeenCalledWith(
+          expect.stringMatching(/wallpaper-config\.json\.backup\./),
+          expect.any(String),
+          'utf8'
+        );
+      });
+
+      it('should return false when no config to backup', async () => {
+        configManager.config = null;
+        
+        const result = await configManager.createBackup();
+        
+        expect(result).toBe(false);
+      });
+
+      it('should handle backup errors', async () => {
+        await configManager.loadConfig();
+        mockFs.writeFileSync.mockImplementation((path) => {
+          if (path.includes('.backup.')) {
+            throw new Error('Backup failed');
+          }
+        });
+        
+        const result = await configManager.createBackup();
+        
+        expect(result).toBe(false);
+      });
+    });
+
+    describe('restoreFromBackup', () => {
+      it('should restore valid backup', async () => {
+        const backupConfig = {
+          enabled: true,
+          clickThrough: false,
+          showInTaskbar: true,
+          autoStart: false
+        };
+        
+        mockFs.existsSync.mockReturnValue(true);
+        mockFs.readFileSync.mockReturnValue(JSON.stringify(backupConfig));
+        
+        const result = await configManager.restoreFromBackup('/path/to/backup');
+        
+        expect(result).toBe(true);
+        expect(configManager.config.enabled).toBe(true);
+      });
+
+      it('should reject invalid backup', async () => {
+        const invalidBackup = {
+          enabled: 'not a boolean'
+        };
+        
+        mockFs.existsSync.mockReturnValue(true);
+        mockFs.readFileSync.mockReturnValue(JSON.stringify(invalidBackup));
+        
+        const result = await configManager.restoreFromBackup('/path/to/backup');
+        
+        expect(result).toBe(false);
+      });
+
+      it('should handle missing backup file', async () => {
+        mockFs.existsSync.mockReturnValue(false);
+        
+        const result = await configManager.restoreFromBackup('/path/to/backup');
+        
+        expect(result).toBe(false);
+      });
+    });
+
+    describe('getConfigPath', () => {
+      it('should return configuration file path', () => {
+        const path = configManager.getConfigPath();
+        expect(path).toBe('/mock/user/data/wallpaper-config.json');
+      });
+    });
+
+    describe('configFileExists', () => {
+      it('should return true when file exists', () => {
+        mockFs.existsSync.mockReturnValue(true);
+        
+        const exists = configManager.configFileExists();
+        
+        expect(exists).toBe(true);
+      });
+
+      it('should return false when file does not exist', () => {
+        mockFs.existsSync.mockReturnValue(false);
+        
+        const exists = configManager.configFileExists();
+        
+        expect(exists).toBe(false);
+      });
+    });
+
+    describe('cleanup', () => {
+      it('should reset config to null', async () => {
+        await configManager.loadConfig();
+        expect(configManager.config).not.toBeNull();
+        
+        configManager.cleanup();
+        
+        expect(configManager.config).toBeNull();
+      });
     });
   });
 });
