@@ -10,7 +10,9 @@
     "dev-react": "react-scripts start",
     "build": "react-scripts build",
     "build-electron": "npm run build && electron-builder",
-    "dist": "npm run build && electron-builder --publish=never"
+    "dist": "npm run build && electron-builder --publish=never",
+    "test": "jest",
+    "test:watch": "jest --watch"
   },
   "dependencies": {
     "react": "^18.2.0",
@@ -22,6 +24,7 @@
     "electron": "^26.0.0",
     "electron-builder": "^24.6.3",
     "electron-is-dev": "^3.0.1",
+    "jest": "^29.7.0",
     "wait-on": "^7.0.1"
   },
   "homepage": "./",
