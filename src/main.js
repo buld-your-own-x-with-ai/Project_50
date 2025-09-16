@@ -89,7 +89,10 @@ async function createFallbackWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
-    mainWindow.lower();
+    // Use lower() method safely - it may not exist on all platforms
+    if (typeof mainWindow.lower === 'function') {
+      mainWindow.lower();
+    }
     mainWindow.setAlwaysOnTop(false);
     mainWindow.setIgnoreMouseEvents(false);
   });
@@ -103,6 +106,41 @@ async function createFallbackWindow() {
 app.whenReady().then(async () => {
   try {
     await createWindow();
+    
+    // Set up screen change error handling after app is ready
+    screen.on('display-added', async () => {
+      try {
+        if (wallpaperWindowManager) {
+          await wallpaperWindowManager.handleScreenChanges();
+        }
+      } catch (error) {
+        console.error('Error handling display addition:', error);
+        logError('Display addition handling failed', error);
+      }
+    });
+
+    screen.on('display-removed', async () => {
+      try {
+        if (wallpaperWindowManager) {
+          await wallpaperWindowManager.handleScreenChanges();
+        }
+      } catch (error) {
+        console.error('Error handling display removal:', error);
+        logError('Display removal handling failed', error);
+      }
+    });
+
+    screen.on('display-metrics-changed', async () => {
+      try {
+        if (wallpaperWindowManager) {
+          await wallpaperWindowManager.handleScreenChanges();
+        }
+      } catch (error) {
+        console.error('Error handling display metrics change:', error);
+        logError('Display metrics change handling failed', error);
+      }
+    });
+    
   } catch (error) {
     console.error('Critical error during app initialization:', error);
     logError('App initialization failed', error);
@@ -287,39 +325,7 @@ ipcMain.handle('update-wallpaper-settings', async (event, newSettings) => {
   }
 });
 
-// Screen change error handling
-screen.on('display-added', async () => {
-  try {
-    if (wallpaperWindowManager) {
-      await wallpaperWindowManager.handleScreenChanges();
-    }
-  } catch (error) {
-    console.error('Error handling display addition:', error);
-    logError('Display addition handling failed', error);
-  }
-});
 
-screen.on('display-removed', async () => {
-  try {
-    if (wallpaperWindowManager) {
-      await wallpaperWindowManager.handleScreenChanges();
-    }
-  } catch (error) {
-    console.error('Error handling display removal:', error);
-    logError('Display removal handling failed', error);
-  }
-});
-
-screen.on('display-metrics-changed', async () => {
-  try {
-    if (wallpaperWindowManager) {
-      await wallpaperWindowManager.handleScreenChanges();
-    }
-  } catch (error) {
-    console.error('Error handling display metrics change:', error);
-    logError('Display metrics change handling failed', error);
-  }
-});
 
 // Export main window instance and managers for other modules
 module.exports = { 

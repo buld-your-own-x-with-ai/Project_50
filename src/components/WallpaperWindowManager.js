@@ -2,10 +2,12 @@ const { BrowserWindow, screen } = require('electron');
 const path = require('path');
 const PlatformAdapterFactory = require('../platforms/PlatformAdapterFactory');
 const ConfigurationManager = require('../config/ConfigurationManager');
+const ResourceMonitor = require('../utils/ResourceMonitor');
 
 /**
  * WallpaperWindowManager manages the creation and configuration of wallpaper-level windows
  * Handles window lifecycle, screen changes, and wallpaper mode toggling
+ * Optimized for fast startup and minimal resource usage
  */
 class WallpaperWindowManager {
   constructor(config = {}) {
@@ -22,44 +24,142 @@ class WallpaperWindowManager {
       platform: process.platform
     };
     
+    // Performance optimization flags
+    this.isInitialized = false;
+    this.isCreatingWindow = false;
+    this.pendingOperations = new Set();
+    
     // Configuration options
     this.options = {
       isDev: process.env.NODE_ENV === 'development',
+      lazyLoadPlatform: true, // Enable lazy loading by default
+      fastStartup: true, // Enable fast startup optimizations
       ...config
     };
 
-    // Initialize platform adapter
+    // Lazy initialization - only create platform adapter when needed
+    this.platformAdapter = null;
+    this._platformAdapterPromise = null;
+
+    // Resource monitoring
+    this.resourceMonitor = new ResourceMonitor({
+      monitoringInterval: 30000, // 30 seconds
+      memoryThreshold: 150 * 1024 * 1024, // 150MB threshold for wallpaper app
+      enableAutoCleanup: true
+    });
+
+    // Bind and throttle screen change handler for performance
+    this.handleScreenChanges = this.throttle(this.handleScreenChanges.bind(this), 100);
+    
+    // Cache for frequently accessed values
+    this._displayCache = null;
+    this._displayCacheTime = 0;
+    this._displayCacheTTL = 1000; // 1 second cache
+
+    // Event listener cleanup tracking
+    this._eventListeners = new Map();
+    this._cleanupTasks = new Set();
+  }
+
+  /**
+   * Get platform adapter with lazy loading
+   * @returns {Promise<PlatformAdapter>} Platform adapter instance
+   * @private
+   */
+  async getPlatformAdapter() {
+    if (this.platformAdapter) {
+      return this.platformAdapter;
+    }
+
+    if (!this._platformAdapterPromise) {
+      this._platformAdapterPromise = this.createPlatformAdapter();
+    }
+
+    return this._platformAdapterPromise;
+  }
+
+  /**
+   * Create platform adapter with error handling
+   * @returns {Promise<PlatformAdapter>} Platform adapter instance
+   * @private
+   */
+  async createPlatformAdapter() {
     try {
       this.platformAdapter = PlatformAdapterFactory.createForCurrentPlatform();
+      return this.platformAdapter;
     } catch (error) {
       console.error('Failed to create platform adapter:', error);
       throw error;
     }
-
-    // Bind screen change handler
-    this.handleScreenChanges = this.handleScreenChanges.bind(this);
   }
 
   /**
-   * Create wallpaper window with proper configuration
+   * Get cached display information to reduce system calls
+   * @returns {Object} Primary display bounds
+   * @private
+   */
+  getCachedDisplay() {
+    const now = Date.now();
+    if (this._displayCache && (now - this._displayCacheTime) < this._displayCacheTTL) {
+      return this._displayCache;
+    }
+
+    const primaryDisplay = screen.getPrimaryDisplay();
+    this._displayCache = primaryDisplay.bounds;
+    this._displayCacheTime = now;
+    return this._displayCache;
+  }
+
+  /**
+   * Throttle function to limit frequent calls
+   * @param {Function} func - Function to throttle
+   * @param {number} limit - Throttle limit in milliseconds
+   * @returns {Function} Throttled function
+   * @private
+   */
+  throttle(func, limit) {
+    let inThrottle;
+    return function() {
+      const args = arguments;
+      const context = this;
+      if (!inThrottle) {
+        func.apply(context, args);
+        inThrottle = true;
+        setTimeout(() => inThrottle = false, limit);
+      }
+    };
+  }
+
+  /**
+   * Create wallpaper window with optimized startup performance
    * @returns {Promise<BrowserWindow>} Created window instance
    */
   async createWallpaperWindow() {
+    // Prevent concurrent window creation
+    if (this.isCreatingWindow) {
+      throw new Error('Window creation already in progress');
+    }
+
+    this.isCreatingWindow = true;
+    const operationId = 'createWindow';
+    this.pendingOperations.add(operationId);
+
     try {
-      // Load configuration
-      await this.configManager.loadConfig();
-      
-      // Load persisted window state
-      await this.loadPersistedWindowState();
-      
-      // Get primary display dimensions
-      const primaryDisplay = screen.getPrimaryDisplay();
-      const { width, height } = primaryDisplay.bounds;
+      // Fast startup: Load configuration and display info in parallel
+      const [configLoaded, displayBounds] = await Promise.all([
+        this.configManager.loadConfig(),
+        Promise.resolve(this.getCachedDisplay())
+      ]);
+
+      // Load persisted window state asynchronously (non-blocking)
+      const stateLoadPromise = this.loadPersistedWindowState();
+
+      const { width, height } = displayBounds;
 
       // Store initial bounds
       this.windowState.bounds = { x: 0, y: 0, width, height };
 
-      // Create window with base configuration
+      // Create window with optimized configuration for fast startup
       this.window = new BrowserWindow({
         width: width,
         height: height,
@@ -75,34 +175,59 @@ class WallpaperWindowManager {
         maximizable: false,
         closable: true,
         focusable: false,
-        show: false,
+        show: false, // Keep hidden until ready for smooth startup
+        paintWhenInitiallyHidden: false, // Performance optimization
         webPreferences: {
           nodeIntegration: false,
           contextIsolation: true,
           enableRemoteModule: false,
           webSecurity: true,
-          preload: path.join(__dirname, '../../public/preload.js')
+          preload: path.join(__dirname, '../../public/preload.js'),
+          // Performance optimizations
+          backgroundThrottling: false, // Prevent throttling in wallpaper mode
+          offscreen: false,
+          spellcheck: false // Disable spellcheck for performance
         }
       });
 
-      // Set up window event handlers
-      this.setupWindowEventHandlers();
+      // Set up essential window event handlers first
+      this.setupCriticalWindowEventHandlers();
 
-      // Load content
-      await this.loadWindowContent();
+      // Load content and setup remaining handlers in parallel
+      const [contentLoaded] = await Promise.all([
+        this.loadWindowContent(),
+        stateLoadPromise // Wait for state loading to complete
+      ]);
 
-      // Apply wallpaper mode if enabled
+      // Setup remaining event handlers after content is loaded
+      this.setupOptionalWindowEventHandlers();
+
+      // Apply wallpaper mode if enabled (lazy loading platform adapter)
       if (this.configManager.isWallpaperModeEnabled()) {
-        await this.enableWallpaperMode();
+        // Don't await - let it happen in background for faster startup
+        this.enableWallpaperMode().catch(error => {
+          console.error('Failed to enable wallpaper mode during startup:', error);
+        });
       }
 
       // Set up screen change detection
       this.setupScreenChangeDetection();
 
+      // Start resource monitoring
+      this.resourceMonitor.startMonitoring();
+      this.resourceMonitor.trackEventListeners('screen', screen);
+      if (this.window) {
+        this.resourceMonitor.trackEventListeners('window', this.window);
+      }
+
+      this.isInitialized = true;
       return this.window;
     } catch (error) {
       console.error('Failed to create wallpaper window:', error);
       throw error;
+    } finally {
+      this.isCreatingWindow = false;
+      this.pendingOperations.delete(operationId);
     }
   }
 
@@ -123,77 +248,123 @@ class WallpaperWindowManager {
   }
 
   /**
-   * Set up window event handlers
+   * Set up critical window event handlers for fast startup
    * @private
    */
-  setupWindowEventHandlers() {
+  setupCriticalWindowEventHandlers() {
     if (!this.window) return;
 
-    // Handle window ready
+    // Handle window ready - critical for startup
     this.window.once('ready-to-show', () => {
       this.window.show();
       if (this.isWallpaperMode) {
-        this.applyWallpaperModeSettings();
+        // Use requestIdleCallback equivalent for non-critical operations
+        setImmediate(() => {
+          this.applyWallpaperModeSettings();
+        });
       }
     });
 
-    // Handle window closed
+    // Handle window closed - critical for cleanup
     this.window.on('closed', () => {
       this.cleanup();
     });
+  }
 
-    // Prevent unauthorized window movement
-    this.window.on('move', (event) => {
+  /**
+   * Set up optional window event handlers after startup with cleanup tracking
+   * @private
+   */
+  setupOptionalWindowEventHandlers() {
+    if (!this.window) return;
+
+    // Throttled move handler to prevent excessive calls
+    const throttledMoveHandler = this.throttle((event) => {
       if (this.isWallpaperMode) {
         event.preventDefault();
         this.updateWindowPosition();
       }
-    });
+    }, 50);
 
-    // Prevent unauthorized window resizing
-    this.window.on('resize', (event) => {
+    // Throttled resize handler to prevent excessive calls
+    const throttledResizeHandler = this.throttle((event) => {
       if (this.isWallpaperMode) {
         event.preventDefault();
         const { width, height } = this.windowState.bounds;
         this.window.setSize(width, height);
       }
-    });
+    }, 50);
 
-    // Handle focus events
-    this.window.on('focus', () => {
+    // Focus handler with minimal processing
+    const focusHandler = () => {
       if (this.isWallpaperMode) {
-        // Immediately blur to maintain wallpaper behavior
-        this.window.blur();
+        // Use setImmediate for non-blocking blur
+        setImmediate(() => {
+          if (this.window && !this.window.isDestroyed()) {
+            this.window.blur();
+          }
+        });
       }
-    });
+    };
+
+    // Add event listeners with cleanup tracking
+    this.addEventListenerWithCleanup(this.window, 'move', throttledMoveHandler);
+    this.addEventListenerWithCleanup(this.window, 'resize', throttledResizeHandler);
+    this.addEventListenerWithCleanup(this.window, 'focus', focusHandler);
   }
 
   /**
-   * Set up screen change detection and handling
+   * Set up screen change detection and handling with cleanup tracking
    * @private
    */
   setupScreenChangeDetection() {
-    // Listen for display changes
-    screen.on('display-added', this.handleScreenChanges);
-    screen.on('display-removed', this.handleScreenChanges);
-    screen.on('display-metrics-changed', this.handleScreenChanges);
+    // Track event listeners for cleanup
+    this.addEventListenerWithCleanup(screen, 'display-added', this.handleScreenChanges);
+    this.addEventListenerWithCleanup(screen, 'display-removed', this.handleScreenChanges);
+    this.addEventListenerWithCleanup(screen, 'display-metrics-changed', this.handleScreenChanges);
   }
 
   /**
-   * Handle screen resolution and display changes
+   * Add event listener with automatic cleanup tracking
+   * @param {EventEmitter} emitter - Event emitter
+   * @param {string} event - Event name
+   * @param {Function} listener - Event listener function
+   * @private
+   */
+  addEventListenerWithCleanup(emitter, event, listener) {
+    emitter.on(event, listener);
+    
+    // Track for cleanup
+    const cleanupKey = `${emitter.constructor.name}_${event}`;
+    if (!this._eventListeners.has(cleanupKey)) {
+      this._eventListeners.set(cleanupKey, []);
+    }
+    this._eventListeners.get(cleanupKey).push({ emitter, event, listener });
+  }
+
+  /**
+   * Handle screen resolution and display changes with performance optimization
    * @private
    */
   handleScreenChanges() {
-    if (!this.window || this.window.isDestroyed()) return;
+    if (!this.window || this.window.isDestroyed() || !this.isInitialized) return;
+
+    // Invalidate display cache
+    this._displayCache = null;
 
     try {
-      const primaryDisplay = screen.getPrimaryDisplay();
-      const { width, height } = primaryDisplay.bounds;
+      const { width, height } = this.getCachedDisplay();
+
+      // Only update if dimensions actually changed
+      const currentBounds = this.windowState.bounds;
+      if (currentBounds && currentBounds.width === width && currentBounds.height === height) {
+        return; // No change needed
+      }
 
       // Update window state
       this.windowState.bounds = { x: 0, y: 0, width, height };
 
-      // Update window size and position
+      // Batch window updates for better performance
       this.window.setBounds({ x: 0, y: 0, width, height });
 
       console.log(`Screen changed: Updated window to ${width}x${height}`);
@@ -203,14 +374,20 @@ class WallpaperWindowManager {
   }
 
   /**
-   * Update window position to ensure it stays at (0,0)
+   * Update window position with performance optimization
    */
   updateWindowPosition() {
-    if (!this.window || this.window.isDestroyed()) return;
+    if (!this.window || this.window.isDestroyed() || !this.isInitialized) return;
 
     try {
-      const primaryDisplay = screen.getPrimaryDisplay();
-      const { width, height } = primaryDisplay.bounds;
+      const { width, height } = this.getCachedDisplay();
+      
+      // Only update if position/size actually changed
+      const currentBounds = this.window.getBounds();
+      if (currentBounds.x === 0 && currentBounds.y === 0 && 
+          currentBounds.width === width && currentBounds.height === height) {
+        return; // Already in correct position
+      }
       
       this.window.setBounds({ x: 0, y: 0, width, height });
       this.windowState.bounds = { x: 0, y: 0, width, height };
@@ -220,7 +397,7 @@ class WallpaperWindowManager {
   }
 
   /**
-   * Enable wallpaper mode with smooth transition
+   * Enable wallpaper mode with optimized performance
    * @param {Object} options - Transition options
    * @param {number} options.duration - Transition duration in milliseconds
    * @param {boolean} options.animate - Whether to animate the transition
@@ -236,24 +413,37 @@ class WallpaperWindowManager {
       return true;
     }
 
+    const operationId = 'enableWallpaper';
+    if (this.pendingOperations.has(operationId)) {
+      console.log('Wallpaper mode enable already in progress');
+      return false;
+    }
+
+    this.pendingOperations.add(operationId);
     const { duration = 300, animate = true } = options;
 
     try {
-      // Store current window state before transition
-      await this.saveWindowState();
+      // Get platform adapter with lazy loading
+      const platformAdapter = await this.getPlatformAdapter();
 
-      // Start smooth transition
-      if (animate) {
+      // Batch state operations for better performance
+      const [stateStored] = await Promise.all([
+        this.saveWindowState(),
+        // Pre-update configuration in parallel
+        this.configManager.updateSettings({ enabled: true })
+      ]);
+
+      // Start smooth transition if requested
+      if (animate && this.options.fastStartup !== true) {
         await this.performSmoothTransition('enable', duration);
       }
 
-      // Update configuration
-      await this.configManager.updateSettings({ enabled: true });
-
-      // Apply platform-specific wallpaper settings
-      await this.platformAdapter.setWallpaperLevel(this.window);
-      await this.platformAdapter.configureTaskbarBehavior(this.window);
-      await this.platformAdapter.handleDesktopIntegration(this.window);
+      // Apply platform-specific settings in parallel where possible
+      await Promise.all([
+        platformAdapter.setWallpaperLevel(this.window),
+        platformAdapter.configureTaskbarBehavior(this.window),
+        platformAdapter.handleDesktopIntegration(this.window)
+      ]);
 
       // Apply wallpaper mode settings
       this.applyWallpaperModeSettings();
@@ -262,8 +452,10 @@ class WallpaperWindowManager {
       this.isWallpaperMode = true;
       this.windowState.isWallpaperMode = true;
 
-      // Persist the new state
-      await this.persistWindowState();
+      // Persist state asynchronously (non-blocking)
+      this.persistWindowState().catch(error => {
+        console.error('Failed to persist window state:', error);
+      });
 
       console.log('Wallpaper mode enabled successfully');
       return true;
@@ -272,6 +464,8 @@ class WallpaperWindowManager {
       // Restore previous state on error
       await this.restoreWindowState();
       return false;
+    } finally {
+      this.pendingOperations.delete(operationId);
     }
   }
 
@@ -568,20 +762,116 @@ class WallpaperWindowManager {
   }
 
   /**
-   * Cleanup resources and event listeners
+   * Cleanup resources and event listeners with automatic resource management
    */
   cleanup() {
-    // Remove screen event listeners
-    screen.removeListener('display-added', this.handleScreenChanges);
-    screen.removeListener('display-removed', this.handleScreenChanges);
-    screen.removeListener('display-metrics-changed', this.handleScreenChanges);
+    console.log('Starting WallpaperWindowManager cleanup...');
+
+    // Stop resource monitoring
+    if (this.resourceMonitor) {
+      this.resourceMonitor.stopMonitoring();
+      console.log('Resource monitoring stopped');
+    }
+
+    // Clean up all tracked event listeners
+    this._eventListeners.forEach((listeners, key) => {
+      listeners.forEach(({ emitter, event, listener }) => {
+        try {
+          emitter.removeListener(event, listener);
+        } catch (error) {
+          console.error(`Error removing listener for ${key}:`, error);
+        }
+      });
+    });
+    this._eventListeners.clear();
+
+    // Execute cleanup tasks
+    this._cleanupTasks.forEach(task => {
+      try {
+        task();
+      } catch (error) {
+        console.error('Error executing cleanup task:', error);
+      }
+    });
+    this._cleanupTasks.clear();
+
+    // Clear platform adapter cache to free memory
+    if (this.platformAdapter) {
+      PlatformAdapterFactory.clearCache();
+    }
+
+    // Clear caches
+    this._displayCache = null;
+    this._platformAdapterPromise = null;
 
     // Clear window reference
     this.window = null;
     this.isWallpaperMode = false;
     this.windowState.isWallpaperMode = false;
 
+    // Final resource cleanup
+    if (this.resourceMonitor) {
+      this.resourceMonitor.cleanup();
+      this.resourceMonitor = null;
+    }
+
+    // Force garbage collection if available
+    if (global.gc) {
+      try {
+        global.gc();
+        console.log('Forced garbage collection during cleanup');
+      } catch (error) {
+        console.error('Failed to force garbage collection:', error);
+      }
+    }
+
     console.log('WallpaperWindowManager cleanup completed');
+  }
+
+  /**
+   * Add a cleanup task to be executed during cleanup
+   * @param {Function} task - Cleanup task function
+   */
+  addCleanupTask(task) {
+    if (typeof task === 'function') {
+      this._cleanupTasks.add(task);
+    }
+  }
+
+  /**
+   * Get current resource usage information
+   * @returns {Object} Resource usage data
+   */
+  getResourceUsage() {
+    if (!this.resourceMonitor) {
+      return null;
+    }
+
+    return this.resourceMonitor.getCurrentUsage();
+  }
+
+  /**
+   * Get resource monitoring report
+   * @returns {string} Formatted resource report
+   */
+  getResourceReport() {
+    if (!this.resourceMonitor) {
+      return 'Resource monitoring not available';
+    }
+
+    return this.resourceMonitor.generateReport();
+  }
+
+  /**
+   * Get resource warnings
+   * @returns {Array} Array of resource warnings
+   */
+  getResourceWarnings() {
+    if (!this.resourceMonitor) {
+      return [];
+    }
+
+    return this.resourceMonitor.getWarnings();
   }
 
   /**
